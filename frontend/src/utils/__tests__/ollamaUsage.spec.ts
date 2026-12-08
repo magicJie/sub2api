@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { formatOllamaSnapshotError, isOllamaCloudAccount, isValidOllamaBaseUrl } from '../ollamaUsage'
 describe('isOllamaCloudAccount', () => {
-  it('matches only ollama apikey accounts', () => {
-    expect(isOllamaCloudAccount({ platform: 'ollama', type: 'apikey' })).toBe(true)
-    expect(isOllamaCloudAccount({ platform: 'ollama', type: 'oauth' })).toBe(false)
+  it('matches only ollama_cloud apikey accounts', () => {
+    expect(isOllamaCloudAccount({ platform: 'ollama_cloud', type: 'apikey' })).toBe(true)
+    expect(isOllamaCloudAccount({ platform: 'ollama_cloud', type: 'oauth' })).toBe(false)
     expect(isOllamaCloudAccount({ platform: 'openai', type: 'apikey' })).toBe(false)
     expect(isOllamaCloudAccount(null)).toBe(false)
     expect(isOllamaCloudAccount(undefined)).toBe(false)

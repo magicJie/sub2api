@@ -70,7 +70,7 @@ const detailedState = (balance = '$0'): OllamaCloudUsageState => state({
 const account = (usage: OllamaCloudUsageState = state()): Account => ({
   id: 7,
   name: 'ollama',
-  platform: 'ollama',
+  platform: 'ollama_cloud',
   type: 'apikey',
   ollama_cloud_usage: usage,
   proxy_id: null,

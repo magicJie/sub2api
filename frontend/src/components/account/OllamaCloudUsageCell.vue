@@ -6,22 +6,26 @@
   >
     <!-- 订阅到期日（复用账号 expires_at，管理员手工填写） -->
     <AccountExpiryBadge v-if="isOllamaCloudAccount(account) && account.expires_at" :expires-at="account.expires_at" />
-    <UsageProgressBar
-      v-if="snapshot?.data?.five_hour"
-      label="5h"
-      :utilization="snapshot.data.five_hour.used_percent"
-      :resets-at="snapshot.data.five_hour.reset_at"
-      color="indigo"
-      data-testid="ollama-cloud-five-hour"
-    />
-    <UsageProgressBar
-      v-if="snapshot?.data?.seven_day"
-      label="7d"
-      :utilization="snapshot.data.seven_day.used_percent"
-      :resets-at="snapshot.data.seven_day.reset_at"
-      color="emerald"
-      data-testid="ollama-cloud-seven-day"
-    />
+    <!-- legacy 模式：官方 5h / 7d 滚动窗口。credits 账号若残留窗口数据则按 mode 隐藏，避免与月度信用池混淆。 -->
+    <template v-if="!isCredits">
+      <UsageProgressBar
+        v-if="snapshot?.data?.five_hour"
+        label="5h"
+        :utilization="snapshot.data.five_hour.used_percent"
+        :resets-at="snapshot.data.five_hour.reset_at"
+        color="indigo"
+        data-testid="ollama-cloud-five-hour"
+      />
+      <UsageProgressBar
+        v-if="snapshot?.data?.seven_day"
+        label="7d"
+        :utilization="snapshot.data.seven_day.used_percent"
+        :resets-at="snapshot.data.seven_day.reset_at"
+        color="emerald"
+        data-testid="ollama-cloud-seven-day"
+      />
+    </template>
+    <!-- 官方 REST API 直接返回的月度用量窗口（优先于手工池推算进度） -->
     <UsageProgressBar
       v-if="snapshot?.data?.monthly"
       label="mo"
@@ -31,8 +35,28 @@
       color="purple"
       data-testid="ollama-cloud-monthly"
     />
-    <div v-if="snapshot?.data?.balance" class="text-[10px] text-gray-500 dark:text-gray-400" data-testid="ollama-cloud-balance">
-      {{ t('admin.accounts.ollamaCloud.balance') }} {{ snapshot.data.balance }}
+    <!-- credits 模式回退：当月度窗口缺失但录入了 monthly_credit_usd 时，按 (pool-balance)/pool 推算进度 -->
+    <UsageProgressBar
+      v-else-if="creditsPoolUtilization !== null"
+      :label="t('admin.accounts.ollamaCloud.monthlyPoolShort')"
+      :utilization="creditsPoolUtilization"
+      color="amber"
+      data-testid="ollama-cloud-monthly-pool"
+    />
+    <div
+      v-if="balanceText"
+      class="truncate text-[10px] text-gray-500 dark:text-gray-400"
+      data-testid="ollama-cloud-balance"
+    >
+      {{ balanceLabel }}
+    </div>
+    <!-- credits 模式标注快照新鲜度（余额是采样值，不是实时值）。 -->
+    <div
+      v-if="isCredits && snapshotTimeLabel"
+      class="truncate text-[10px] text-gray-400 dark:text-dark-500"
+      data-testid="ollama-cloud-snapshot-time"
+    >
+      {{ snapshotTimeLabel }}
     </div>
     <div v-if="usageWarning" role="status" class="text-[10px] text-amber-600 dark:text-amber-400" data-testid="ollama-cloud-usage-warning">
       {{ usageWarning }}
@@ -67,6 +91,13 @@
       </button>
     </div>
   </div>
+  <!-- 不合格：展示后端原因码的可解释提示，而不是空白占位。 -->
+  <span
+    v-else-if="eligibleReasonLabel"
+    class="inline-block max-w-full truncate text-[10px] text-amber-600 dark:text-amber-400"
+    :title="eligibleReasonLabel"
+    data-testid="ollama-cloud-usage-ineligible"
+  >{{ eligibleReasonLabel }}</span>
   <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
 </template>
 
@@ -93,6 +124,56 @@ const hasUsageData = computed(() => !!(
   snapshot.value?.data?.usage
 ))
 const usageWarning = computed(() => formatOllamaSnapshotError(snapshot.value, t))
+const isCredits = computed(() => state.value?.mode === 'ollama_credits')
+
+// balance 是官方文本（如 "$12.00"），派生池进度需要数值：剥掉货币符号与
+// 千分位后 parseFloat；解析不了返回 null（回落为只显示原始文本）。
+const balanceNumber = computed<number | null>(() => {
+  const raw = snapshot.value?.data?.balance
+  if (!raw) return null
+  let s = raw.trim()
+  let sign = 1
+  if (s.startsWith('-')) {
+    sign = -1
+    s = s.slice(1).trim()
+  } else if (s.startsWith('+')) {
+    s = s.slice(1).trim()
+  }
+  s = s.replace(/^USD\s*/i, '').replace(/^\$\s*/, '').replace(/,/g, '').trim()
+  if (!/^\d+(?:\.\d+)?$/.test(s)) return null
+  const parsed = sign * Number.parseFloat(s)
+  return Number.isFinite(parsed) ? parsed : null
+})
+
+// credits 模式的月度信用池已用百分比：(pool - balance) / pool，clamp 0-100。
+const creditsPoolUtilization = computed<number | null>(() => {
+  const pool = state.value?.monthly_credit_usd
+  if (!isCredits.value || typeof pool !== 'number' || !Number.isFinite(pool) || pool <= 0 || balanceNumber.value === null) {
+    return null
+  }
+  const used = ((pool - balanceNumber.value) / pool) * 100
+  return Math.min(Math.max(used, 0), 100)
+})
+
+const balanceText = computed(() => snapshot.value?.data?.balance ?? '')
+const balanceLabel = computed(() => {
+  const prefix = `${t('admin.accounts.ollamaCloud.balance')}: ${balanceText.value}`
+  const pool = state.value?.monthly_credit_usd
+  return isCredits.value && pool && pool > 0 ? `${prefix} / $${pool}` : prefix
+})
+
+const eligibleReasonLabel = computed(() => {
+  const reason = state.value?.eligible_reason
+  return reason ? t(`admin.accounts.ollamaCloud.eligibleReason.${reason}`) : ''
+})
+
+const snapshotTimeLabel = computed(() => {
+  const raw = snapshot.value?.fetched_at
+  if (!raw) return ''
+  const date = new Date(raw)
+  const formatted = Number.isNaN(date.getTime()) ? raw : date.toLocaleString()
+  return `${t('admin.accounts.ollamaCloud.updatedAt')}: ${formatted}`
+})
 
 watch(() => props.account.ollama_cloud_usage, (next) => {
   state.value = next

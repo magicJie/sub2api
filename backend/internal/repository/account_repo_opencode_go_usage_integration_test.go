@@ -59,8 +59,8 @@ func TestBulkUpdateOpenCodeGoMixedPlatformIdentityCleanup(t *testing.T) {
 			"status": service.OpenCodeGoUsageStatusOK, "last_attempt_at": now, "next_refresh_at": now.Add(time.Hour),
 		},
 	})
-	openaiOllama := create("mixed-ollama-first", service.PlatformOllama, "https://ollama.com", ollamaExtra())
-	anthropicOllama := create("mixed-ollama-second", service.PlatformOllama, "https://ollama.com", ollamaExtra())
+	openaiOllama := create("mixed-ollama-first", service.PlatformOllamaCloud, "https://ollama.com", ollamaExtra())
+	anthropicOllama := create("mixed-ollama-second", service.PlatformOllamaCloud, "https://ollama.com", ollamaExtra())
 	proxy := mustCreateProxy(t, tx.Client(), &service.Proxy{
 		Name: "mixed-proxy", Protocol: "http", Host: "127.0.0.1", Port: 3128,
 		Username: "user", Password: "pass", Status: service.StatusActive,

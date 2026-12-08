@@ -32,7 +32,7 @@ func TestListDueOllamaCloudUsageAccountsOrderingLimitAndProxyHydration(t *testin
 			extra[service.OllamaCloudUsageSnapshotExtraKey] = snapshot
 		}
 		return mustCreateAccount(t, tx.Client(), &service.Account{
-			Name: name, Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+			Name: name, Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 			Credentials: map[string]any{"api_key": name, "base_url": baseURL},
 			Extra:       extra, ProxyID: proxyID, LastUsedAt: lastUsed,
 		})
@@ -108,7 +108,7 @@ func TestListDueOllamaCloudUsageAccountsParsesAllRFC3339Precisions(t *testing.T)
 	}
 	for name, fetchedAt := range notDue {
 		_ = mustCreateAccount(t, tx.Client(), &service.Account{
-			Name: "ollama-precision-" + name, Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+			Name: "ollama-precision-" + name, Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 			Credentials: map[string]any{"api_key": "precision-" + name, "base_url": "https://ollama.com"},
 			Extra: map[string]any{
 				service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -125,7 +125,7 @@ func TestListDueOllamaCloudUsageAccountsParsesAllRFC3339Precisions(t *testing.T)
 	// Guards against a vacuous pass: an genuinely due row must still come back.
 	staleFetched := now.Add(-2 * time.Hour)
 	due := mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-precision-due", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-precision-due", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "precision-due", "base_url": "https://ollama.com"},
 		Extra: map[string]any{
 			service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -157,7 +157,7 @@ func TestListDueOllamaCloudUsageAccountsUsesGroupMaxLastUsedAndFailsOpen(t *test
 	newer := now.Add(-2 * time.Minute)
 
 	leader := mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-group-leader", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-group-leader", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "shared-key", "base_url": "https://ollama.com"},
 		Extra: map[string]any{
 			service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -171,12 +171,12 @@ func TestListDueOllamaCloudUsageAccountsUsesGroupMaxLastUsedAndFailsOpen(t *test
 		LastUsedAt: &older,
 	})
 	_ = mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-group-sibling", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-group-sibling", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "shared-key", "base_url": "https://www.ollama.com/v1"},
 		LastUsedAt:  &newer,
 	})
 	invalid := mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-invalid-snapshot", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-invalid-snapshot", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "invalid-key", "base_url": "https://ollama.com"},
 		Extra: map[string]any{
 			service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -186,7 +186,7 @@ func TestListDueOllamaCloudUsageAccountsUsesGroupMaxLastUsedAndFailsOpen(t *test
 		},
 	})
 	idle := mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-idle-ok", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-idle-ok", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "idle-key", "base_url": "https://ollama.com"},
 		Extra: map[string]any{
 			service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -249,9 +249,9 @@ func TestOllamaCloudUsageGroupWritesAreAtomicAcrossURLVariants(t *testing.T) {
 			},
 		})
 	}
-	first := create("ollama-group-first", service.PlatformOllama, "shared-key", "https://ollama.com")
-	second := create("ollama-group-second", service.PlatformOllama, "shared-key", "HTTPS://WWW.OLLAMA.COM:443/v1")
-	different := create("ollama-group-different", service.PlatformOllama, "different-key", "https://ollama.com")
+	first := create("ollama-group-first", service.PlatformOllamaCloud, "shared-key", "https://ollama.com")
+	second := create("ollama-group-second", service.PlatformOllamaCloud, "shared-key", "HTTPS://WWW.OLLAMA.COM:443/v1")
+	different := create("ollama-group-different", service.PlatformOllamaCloud, "different-key", "https://ollama.com")
 	excluded := create("ollama-group-excluded", service.PlatformOpenAI, "shared-key", "https://ollama.com")
 
 	require.NoError(t, repo.SetOllamaCloudUsageAutoRefresh(ctx, first, false))
@@ -312,6 +312,62 @@ func TestOllamaCloudUsageGroupWritesAreAtomicAcrossURLVariants(t *testing.T) {
 	require.NotContains(t, firstLoaded.Extra, service.OllamaCloudUsageSnapshotExtraKey)
 }
 
+type ollamaUsageSnapshotSyncCache struct {
+	service.SchedulerCache
+	mu       sync.Mutex
+	accounts map[int64]*service.Account
+}
+
+func (c *ollamaUsageSnapshotSyncCache) SetAccount(_ context.Context, account *service.Account) error {
+	if account == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.accounts == nil {
+		c.accounts = make(map[int64]*service.Account)
+	}
+	cloned := *account
+	c.accounts[account.ID] = &cloned
+	return nil
+}
+
+func TestUpdateOllamaCloudUsageSnapshotSyncsGroupMembersToSchedulerCache(t *testing.T) {
+	ctx := context.Background()
+	tx := testEntTx(t)
+	cache := &ollamaUsageSnapshotSyncCache{}
+	repo := newAccountRepositoryWithSQL(tx.Client(), tx, cache)
+	first := mustCreateAccount(t, tx.Client(), &service.Account{
+		Name: "ollama-cache-sync-1", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "shared-sync-key", "base_url": "https://ollama.com/v1"},
+		Extra: map[string]any{
+			service.OllamaCloudUsageAutoRefreshExtraKey: true,
+		},
+	})
+	second := mustCreateAccount(t, tx.Client(), &service.Account{
+		Name: "ollama-cache-sync-2", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "shared-sync-key", "base_url": "https://ollama.com/v1"},
+		Extra: map[string]any{
+			service.OllamaCloudUsageAutoRefreshExtraKey: true,
+		},
+	})
+	firstLoaded, err := repo.GetByID(ctx, first.ID)
+	require.NoError(t, err)
+	now := time.Now().UTC()
+	snapshot := &service.OllamaCloudUsageSnapshot{
+		Status: service.OllamaCloudUsageStatusOK, LastAttemptAt: now, NextRefreshAt: now.Add(time.Hour),
+	}
+	require.NoError(t, repo.UpdateOllamaCloudUsageSnapshot(ctx, firstLoaded, snapshot))
+
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	for _, id := range []int64{first.ID, second.ID} {
+		synced := cache.accounts[id]
+		require.NotNil(t, synced, "member %d must be synced to scheduler cache", id)
+		require.Contains(t, synced.Extra, service.OllamaCloudUsageSnapshotExtraKey)
+	}
+}
+
 func TestConcurrentOllamaCloudUsageWritesSerializeGroupState(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -322,7 +378,7 @@ func TestConcurrentOllamaCloudUsageWritesSerializeGroupState(t *testing.T) {
 	create := func(name string) *service.Account {
 		t.Helper()
 		return mustCreateAccount(t, client, &service.Account{
-			Name: apiKey + "-" + name, Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+			Name: apiKey + "-" + name, Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 			Credentials: map[string]any{"api_key": apiKey, "base_url": "https://ollama.com"},
 			Extra: map[string]any{
 				service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -440,7 +496,7 @@ func TestOllamaCloudUsageCredentialAndBulkUpdatesPreserveManagedStateOnlyWhenSaf
 	now := time.Now().UTC()
 	newAccount := func(name string) *service.Account {
 		return mustCreateAccount(t, tx.Client(), &service.Account{
-			Name: name, Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+			Name: name, Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 			Credentials: map[string]any{"api_key": "old-key", "base_url": "https://ollama.com"},
 			Extra: map[string]any{
 				service.OllamaCloudUsageSessionExtraKey:     "cipher:wos-session=fixture",
@@ -497,7 +553,7 @@ func TestProxyIdentityUpdateInvalidatesOllamaSnapshotAndRejectsInFlightCAS(t *te
 	})
 	now := time.Now().UTC()
 	account := mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-proxy-account", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-proxy-account", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "key", "base_url": "https://ollama.com"},
 		ProxyID:     &proxy.ID,
 		Extra: map[string]any{
@@ -557,7 +613,7 @@ func TestUpdateCredentialsUnchangedCredentialsPreserveManagedExtra(t *testing.T)
 
 	now := time.Now().UTC()
 	ollamaAccount := mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-unchanged", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-unchanged", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "ollama-key", "base_url": "https://ollama.com"},
 		Extra: map[string]any{
 			service.OllamaCloudUsageSessionExtraKey:     "cipher:wos-session=fixture",
@@ -602,7 +658,7 @@ func TestListDueOllamaCloudUsageAccountsSQLDueRulesMatchService(t *testing.T) {
 	createOK := func(name string, fetched, lastUsed time.Time) *service.Account {
 		t.Helper()
 		return mustCreateAccount(t, tx.Client(), &service.Account{
-			Name: name, Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+			Name: name, Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 			Credentials: map[string]any{"api_key": name, "base_url": "https://ollama.com"},
 			Extra: map[string]any{
 				service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -629,7 +685,7 @@ func TestListDueOllamaCloudUsageAccountsSQLDueRulesMatchService(t *testing.T) {
 			snapshot["next_refresh_at"] = nextRefresh.UTC().Format(time.RFC3339Nano)
 		}
 		return mustCreateAccount(t, tx.Client(), &service.Account{
-			Name: name, Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+			Name: name, Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 			Credentials: map[string]any{"api_key": name, "base_url": "https://ollama.com"},
 			Extra: map[string]any{
 				service.OllamaCloudUsageAutoRefreshExtraKey: true,
@@ -699,7 +755,7 @@ func TestListDueOllamaCloudUsageAccountsIgnoresLegacyHTMLBackoff(t *testing.T) {
 	repo := newAccountRepositoryWithSQL(tx.Client(), tx, nil)
 	now := time.Now().UTC()
 	account := mustCreateAccount(t, tx.Client(), &service.Account{
-		Name: "ollama-legacy-backoff", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		Name: "ollama-legacy-backoff", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"api_key": "legacy-backoff"},
 		Extra: map[string]any{
 			service.OllamaCloudUsageAutoRefreshExtraKey: true,

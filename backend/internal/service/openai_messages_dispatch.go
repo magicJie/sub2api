@@ -113,7 +113,7 @@ func (g *Group) ResolveMessagesDispatchModel(requestedModel string) string {
 }
 
 func sanitizeGroupMessagesDispatchFields(g *Group) {
-	if g == nil || g.Platform == PlatformOpenAI || g.Platform == PlatformOllama {
+	if g == nil || g.Platform == PlatformOpenAI {
 		return
 	}
 	if g.Platform != PlatformComposite {

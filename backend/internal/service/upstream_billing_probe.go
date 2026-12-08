@@ -643,10 +643,10 @@ func (s *UpstreamBillingProbeService) fetchBilling(ctx context.Context, account 
 	if account.RoutesProtocolByInbound() && account.IsAdaptiveAPIProtocol() {
 		baseURL = account.GetCNProtocolBaseURL(APIProtocolChatCompletions)
 	}
-	if account.IsOpenAI() {
+	if account.Platform == PlatformOpenAI {
 		if baseURL == "" {
 			// 保持官方语义：OpenAI 账号无自定义 base 时探官方域（404 → unsupported）。
-			baseURL = account.GetOpenAIBaseURL()
+			baseURL = "https://api.openai.com"
 		}
 	} else if upstreamBillingProbeTargetIsOfficialAPI(baseURL) {
 		// 其他平台 base_url 为空或指向官方 API 根域（前端创建时会把空值
@@ -683,7 +683,7 @@ func (s *UpstreamBillingProbeService) fetchBilling(ctx context.Context, account 
 	}
 	// OpenAI 账号保持官方 openai 传输画像；其他平台探测走默认画像。
 	profile := HTTPUpstreamProfileDefault
-	if account.IsOpenAI() {
+	if account.Platform == PlatformOpenAI {
 		profile = HTTPUpstreamProfileOpenAI
 	}
 	reqCtx := WithHTTPUpstreamProfile(req.Context(), profile)
@@ -1124,9 +1124,13 @@ func isUpstreamBillingProbeAccount(account *Account) bool {
 // subdomain, after stripping the port and a trailing DNS dot — because no
 // third-party sub2api relay can live under these domains, while custom
 // relays (the only targets that can answer /v1/sub2api/billing) always do
-// probe. OpenAI-contract accounts keep their legacy probing behavior, including
-// Ollama API keys migrated from OpenAI. Other platform accounts targeting an
-// official Ollama endpoint are short-circuited by the same domain list.
+// probe. OpenAI-platform accounts never reach this check: they keep the
+// upstream-official behavior of probing api.openai.com.
+// ollama.com is a first-class configuration here (it is the official Ollama
+// Cloud API base: platform ollama_cloud accounts use https://ollama.com/v1,
+// and legacy openai/anthropic-platform accounts may still point at the same
+// host), and it is an official provider API just like the rest, so it belongs
+// on this list.
 // CN provider domains (moonshot.cn / kimi.com / bigmodel.cn / deepseek.com)
 // serve the same role: official APIs that can never host /v1/sub2api/billing,
 // so their accounts short-circuit to "unsupported" without a request.

@@ -13,17 +13,19 @@ const maxCodexModelsManifestAccounts = 10
 
 // normalizeCodexModelsManifestConfig normalizes a group's pinned-accounts Codex
 // manifest config before persistence:
-//   - Platforms outside the OpenAI API-key contract persist a disabled config.
+//   - Non-OpenAI platforms always persist a disabled zero config (spec: silently
+//     normalize instead of rejecting).
 //   - Account IDs are de-duplicated preserving first-seen order; invalid IDs (<= 0)
 //     are dropped. The list is kept even when disabled so toggling enabled back
 //     on does not lose the previous selection.
 func normalizeCodexModelsManifestConfig(platform string, cfg GroupCodexModelsManifestConfig) GroupCodexModelsManifestConfig {
-	if platform != PlatformOpenAI && platform != PlatformOllama {
+	if platform != PlatformOpenAI {
 		return GroupCodexModelsManifestConfig{}
 	}
 	out := GroupCodexModelsManifestConfig{
 		Enabled:             cfg.Enabled,
 		FallbackToScheduler: cfg.FallbackToScheduler,
+		KeepHiddenAutoModes: cfg.KeepHiddenAutoModes,
 	}
 	if len(cfg.AccountIDs) == 0 {
 		return out
@@ -48,8 +50,8 @@ func normalizeCodexModelsManifestConfig(platform string, cfg GroupCodexModelsMan
 
 // validateCodexModelsManifestConfig enforces the admin contract for an enabled
 // pinned-accounts config: at least one account, at most
-// maxCodexModelsManifestAccounts, and every account must be an active OpenAI or
-// Ollama member of the group. Validation failures return 400 with reason
+// maxCodexModelsManifestAccounts, and every account must be an active OpenAI
+// member of the group. Validation failures return 400 with reason
 // INVALID_CODEX_MODELS_MANIFEST_CONFIG and never reach persistence.
 func (s *adminServiceImpl) validateCodexModelsManifestConfig(ctx context.Context, groupID int64, cfg GroupCodexModelsManifestConfig) error {
 	if !cfg.Enabled {
@@ -68,7 +70,7 @@ func (s *adminServiceImpl) validateCodexModelsManifestConfig(ctx context.Context
 	members := make(map[int64]struct{}, len(accounts))
 	for i := range accounts {
 		acc := &accounts[i]
-		if acc.IsActive() && acc.IsOpenAI() {
+		if acc.IsActive() && acc.Platform == PlatformOpenAI {
 			members[acc.ID] = struct{}{}
 		}
 	}
@@ -79,7 +81,7 @@ func (s *adminServiceImpl) validateCodexModelsManifestConfig(ctx context.Context
 		}
 	}
 	if len(invalid) > 0 {
-		return infraerrors.Newf(http.StatusBadRequest, "INVALID_CODEX_MODELS_MANIFEST_CONFIG", "codex models manifest config contains accounts not in this group or not active OpenAI/Ollama accounts: %v", invalid)
+		return infraerrors.Newf(http.StatusBadRequest, "INVALID_CODEX_MODELS_MANIFEST_CONFIG", "codex models manifest config contains accounts not in this group or not active openai accounts: %v", invalid)
 	}
 	return nil
 }

@@ -141,8 +141,8 @@ export default {
         minimax: 'MiniMax',
         opencode_go: 'OpenCode',
         typesafe: 'TypeSafe / Jev',
+        ollama_cloud: 'Ollama Cloud',
         kiro: 'Kiro',
-        ollama: 'Ollama Cloud',
       },
       cnProviders: {
         accountMode: {
@@ -181,6 +181,7 @@ export default {
             example: 'Example: …/organization/org-0610bE2D…/projects/proj_0798F20…/api_keys → org-0610bE2D… goes into "Organization ID", proj_0798F20… into "Project ID"',
           },
         },
+        schedulingThresholdCreateHint: 'Optional: override the platform auto-pause threshold for this account (upstream usage-window percent). Leave unchecked to follow the system setting.',
         balance: 'Balance --',
         window5h: '5h',
         windowWeekly: '7d',
@@ -335,6 +336,16 @@ export default {
         staleData: 'Showing previous data.',
         title: 'Ollama Cloud usage',
         apiUsageHint: 'Queried from official Ollama APIs (/api/balance and /api/usage) using the account API key.',
+        accountMode: {
+          title: 'Account mode',
+          legacy: 'Legacy (rolling window)',
+          legacyDesc: 'Metered and monitored via the official 5h / 7d rolling windows',
+          credits: 'Credits (monthly pool)',
+          creditsDesc: 'Metered and monitored via a monthly USD credit pool',
+          monthlyCreditUsd: 'Monthly credit (USD)',
+          monthlyCreditUsdPlaceholder: 'e.g. 60',
+          monthlyCreditUsdInvalid: 'Monthly credit must be a positive number'
+        },
         configured: 'Configured',
         notConfigured: 'Not configured',
         notRefreshed: 'Not refreshed',
@@ -348,6 +359,7 @@ export default {
         monthly: 'Monthly',
         monthlyShort: 'mo',
         balance: 'Balance',
+        monthlyPoolShort: 'Pool',
         usageRange: '7d usage window',
         usageTotals: '7d usage totals',
         models: '7d models',
@@ -362,6 +374,11 @@ export default {
         unauthorized: 'Invalid API key',
         failed: 'Refresh failed',
         windowWithReset: '{percent} used, resets {reset}',
+        eligibleReason: {
+          platform_not_eligible: 'Platform is not in the Ollama Cloud usage allowlist',
+          wrong_account_type: 'Only API key accounts support usage queries',
+          unsupported_base_url: 'base_url is not the official ollama.com host; usage is unavailable'
+        },
         loadFailed: 'Failed to load Ollama Cloud usage settings',
         autoRefreshFailed: 'Failed to update automatic usage refresh',
         refreshSuccess: 'Ollama Cloud usage refreshed',
@@ -775,6 +792,9 @@ export default {
         codexCLIOnlyAppServer: 'Allow Codex app-server clients',
         codexCLIOnlyAppServerDesc:
           "Effective only when the switch above is on. When enabled, this account also allows third-party clients that embed the Codex engine over the app-server protocol (e.g. Claude Code's codex plugin); they still pass the global engine-fingerprint gate. OR-combined with the global app-server toggle.",
+        codexRequestCompression: 'Compress Codex requests (zstd)',
+        codexRequestCompressionDesc:
+          'Compresses HTTP request bodies sent to the ChatGPT Codex Responses endpoint with zstd, as the official Codex client does when signed in with ChatGPT. Greatly reduces upload traffic for long conversations. WebSocket traffic and /compact are not affected.',
         codexFingerprintMode: 'Codex fingerprint convergence',
         codexFingerprintModeDesc: 'When multiple users share the same OAuth account, converge device/session identifiers to account-level stable values to reduce upstream-visible device and session count. Off by default (client identifiers pass through as-is); opt in explicitly when needed. Some accounts reported quota shrinkage after enabling convergence, so choose based on your own measurements.',
         codexFingerprintOff: 'Off (passthrough, default)',
@@ -882,11 +902,6 @@ export default {
           localOnlyWarning: 'This only simulates Sub2API usage and billing categories. It does not mean Kiro upstream hit a real cache and does not reduce upstream tokens, context, or quota usage.',
           ratioRangeError: 'The simulated classification ratio must be greater than 0 and no more than 100%'
         },
-      },
-      ollama: {
-        baseUrlHint: 'Defaults to https://ollama.com/v1. Only official ollama.com HTTPS endpoints (/ or /v1) are accepted.',
-        apiKeyHint: 'Get your API key from https://ollama.com/settings/keys',
-        baseUrlInvalid: 'Ollama Cloud Base URL must use https://ollama.com or https://ollama.com/v1',
       },
       anthropic: {
         apiKeyPassthrough: 'Auto passthrough (auth only)',
@@ -1986,6 +2001,8 @@ export default {
       copyLink: 'Copy Link',
       linkCopied: 'Link Copied',
       needsReauth: 'Re-auth Required',
+      accessTokenExpired: 'Access Token Expired',
+      usageAuthenticationFailed: 'Quota Authentication Failed',
       rateLimited: 'Rate Limited',
       usageError: 'Fetch Error'
     },

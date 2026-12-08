@@ -17,11 +17,11 @@ func TestAllPlatformsIncludesEveryConcretePlatform(t *testing.T) {
 		"zhipu",
 		"deepseek",
 		"minimax",
-		"ollama",
 		"opencode_go",
 		"typesafe",
 		"command_code",
 		"cline",
+		"ollama_cloud",
 		"kiro", // Kiro（fork）
 	}, AllPlatforms())
 }

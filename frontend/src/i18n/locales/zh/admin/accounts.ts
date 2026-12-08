@@ -175,6 +175,16 @@ export default {
         staleData: '显示的是上次数据。',
         title: 'Ollama Cloud 用量',
         apiUsageHint: '使用账号 API Key 请求 Ollama 官方接口（/api/balance 与 /api/usage）获取额度与 7 天统计。',
+        accountMode: {
+          title: '账号模式',
+          legacy: 'Legacy（滚动窗口）',
+          legacyDesc: '按官方 5h / 7d 滚动窗口配额计费与监控',
+          credits: 'Credits（月度信用池）',
+          creditsDesc: '按月度美元信用额度计费与监控',
+          monthlyCreditUsd: '月度信用额度（USD）',
+          monthlyCreditUsdPlaceholder: '例如 60',
+          monthlyCreditUsdInvalid: '月度信用额度须为正数'
+        },
         configured: '已配置',
         notConfigured: '未配置',
         notRefreshed: '尚未刷新',
@@ -188,6 +198,7 @@ export default {
         monthly: '月度',
         monthlyShort: '月',
         balance: '余额',
+        monthlyPoolShort: '月池',
         usageRange: '7d 统计区间',
         usageTotals: '7d 用量汇总',
         models: '7d 模型用量',
@@ -202,6 +213,11 @@ export default {
         unauthorized: 'API Key 无效',
         failed: '刷新失败',
         windowWithReset: '已用 {percent}，{reset} 重置',
+        eligibleReason: {
+          platform_not_eligible: '平台不在 Ollama Cloud 用量白名单内',
+          wrong_account_type: '仅 API Key 账号支持用量查询',
+          unsupported_base_url: 'base_url 非官方 ollama.com，无法查询用量'
+        },
         loadFailed: '加载 Ollama Cloud 用量设置失败',
         autoRefreshFailed: '更新自动刷新设置失败',
         refreshSuccess: 'Ollama Cloud 用量已刷新',
@@ -369,8 +385,8 @@ export default {
         minimax: 'MiniMax',
         opencode_go: 'OpenCode',
         typesafe: 'TypeSafe / Jev',
+        ollama_cloud: 'Ollama Cloud',
         kiro: 'Kiro',
-        ollama: 'Ollama Cloud',
       },
       cnProviders: {
         accountMode: {
@@ -409,6 +425,7 @@ export default {
             example: '示例：…/organization/org-0610bE2D…/projects/proj_0798F20…/api_keys → org-0610bE2D… 填「组织 ID」，proj_0798F20… 填「项目 ID」',
           },
         },
+        schedulingThresholdCreateHint: '可选：为该账号覆盖平台级自动停调阈值（按上游原生窗口百分比）。不勾选则跟随系统设置。',
         balance: '余额 --',
         window5h: '5h',
         windowWeekly: '7d',
@@ -703,6 +720,8 @@ export default {
       copyLink: '复制链接',
       linkCopied: '链接已复制',
       needsReauth: '需要重新授权',
+      accessTokenExpired: '访问令牌已过期',
+      usageAuthenticationFailed: '额度查询认证失败',
       rateLimited: '限流中',
       usageError: '获取失败',
       testing: '测试中...',
@@ -905,6 +924,8 @@ export default {
         codexCLIOnlyDesc: '仅对 OpenAI OAuth 生效。开启后仅允许 Codex 官方客户端家族访问；关闭后完全绕过并保持原逻辑。',
         codexCLIOnlyAppServer: '允许 Codex app-server 客户端',
         codexCLIOnlyAppServerDesc: '仅在上方开关开启时生效。开启后本账号额外放行内嵌 Codex 引擎、经 app-server 协议接入的第三方客户端（如 Claude Code 的 codex 插件），仍需通过全局引擎指纹门；与全局 app-server 开关取 OR（任一开即放行）。',
+        codexRequestCompression: '压缩 Codex 请求（zstd）',
+        codexRequestCompressionDesc: '对发往 ChatGPT Codex Responses 端点的 HTTP 请求体做 zstd 压缩，与官方 Codex 客户端使用 ChatGPT 登录时的行为一致，可大幅减少长对话的上行流量。WebSocket 流量与 /compact 不受影响。',
         codexFingerprintMode: 'Codex 指纹收敛',
         codexFingerprintModeDesc: '多人共享同一 OAuth 账号时，将各用户的设备/会话标识收敛为账号级恒定值，减少上游可见的设备数和会话数。默认关闭（原样透传客户端标识），需要时再显式开启；部分账号开启收敛后出现过额度缩水，请按自己的实测结果选择。',
         codexFingerprintOff: '关闭（透传，默认）',
@@ -1011,11 +1032,6 @@ export default {
           localOnlyWarning: '这是 Sub2API 本地 usage 与计费分类模拟，不代表 Kiro 上游真实命中缓存，也不会减少上游 Token、上下文或额度消耗。',
           ratioRangeError: '模拟归类比例必须大于 0 且不超过 100%'
         },
-      },
-      ollama: {
-        baseUrlHint: '默认使用 https://ollama.com/v1，仅允许官方 ollama.com 的 HTTPS 地址（/ 或 /v1）。',
-        apiKeyHint: '在 https://ollama.com/settings/keys 获取 API Key',
-        baseUrlInvalid: 'Ollama Cloud Base URL 必须使用 https://ollama.com 或 https://ollama.com/v1',
       },
       anthropic: {
         apiKeyPassthrough: '自动透传（仅替换认证）',

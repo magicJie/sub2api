@@ -84,7 +84,7 @@ func TestProxyQualityTargetForAccount(t *testing.T) {
 		{"Grok CLI", "grok", "oauth", "", "", "https://cli-chat-proxy.grok.com/v1", "grok"},
 		{"Kiro Claude models", "kiro", "oauth", "", "", "", ""},
 		{"ignored OAuth base URL", "openai", "oauth", "", "", "https://relay.example/v1", "chatgpt"},
-		{"Ollama", "ollama", "apikey", "", "", "", ""},
+		{"Ollama", "ollama_cloud", "apikey", "", "", "", ""},
 		{"Antigravity", "antigravity", "oauth", "", "", "", ""},
 		{"custom relay", "anthropic", "apikey", "", "", "https://relay.example/v1", ""},
 		{"unknown OpenAI type", "openai", "unknown", "", "", "", "unsupported_account_access"},

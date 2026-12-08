@@ -88,7 +88,7 @@ function makeIncident(overrides: Partial<ProxyEgressIncident> = {}): ProxyEgress
       {
         account_id: 103,
         account_name: 'synthetic-acct-legacy',
-        platform: 'ollama',
+        platform: 'ollama_cloud',
         action: 'paused',
         to_proxy_id: null,
         message: '',

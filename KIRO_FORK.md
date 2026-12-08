@@ -230,23 +230,17 @@ v0.2.23 集成保留 Ollama 的 OpenAI 兼容身份，并接入上游透传模�
 - OAuth 建号：前端选池后先调 `GET /admin/proxy-pools/:id/preview?platform=` 取将分配的代理，用它完成授权并作为 `proxy_id` 随 `proxy_pool_id` 提交；建号时若该代理已不可用则改分配池内其他代理。
 - 上游文件挂钩：`git grep -n '代理池（fork）' -- backend frontend/src`。
 
-## Ollama Cloud 独立平台（fork）
+## Ollama Cloud 用量引擎与迁移（fork，v0.2.28 方案 A 收敛）
 
-- 平台登记：`backend/internal/domain/platforms_ollama.go`，ID `ollama`，显示名 `Ollama Cloud`，gateway / LiteLLM provider 均为 `openai`。只支持 API Key，默认地址 `https://ollama.com/v1`；管理端创建、编辑、批量更新校验 HTTPS 与精确主机 `ollama.com`。
-- 账号的 `IsOpenAI()` / `IsOpenAIApiKey()` 复用 OpenAI API Key 的归一化、模型映射、请求头覆写、计费、探测和错误处置；OAuth 生命周期仍限定原 OpenAI 平台。分组保留 Messages 调度映射、reasoning 策略与模型目录配置。
-- `/v1/chat/completions`、`/v1/responses`、`/v1/messages` 默认都转换为上游 `/v1/chat/completions`，使用 Bearer。默认路由优先于旧 `openai_responses_supported=true` 探测标记；显式 `force_responses` 保留原账号覆盖语义。Codex 工具与历史归一化沿用共享管线，输出 token cap 与 raw CC reasoning 别名按 Ollama 平台生效。
-- 用量身份统一为 `platform=ollama && type=apikey`；base URL 用于默认值与校验。仓储用平台查询，SQL URL 正则只保留在一次性迁移的旧数据识别中。CRS 刷新已有账号时保留已迁移的 Ollama 平台及相同 API Key 的自动刷新开关。
-- 官方用量通过账号已有 API Key 调用 [`GET /api/balance`](https://docs.ollama.com/api/balance) 和 [`GET /api/usage?range=7d&group_by=model`](https://docs.ollama.com/api/cloud-usage)，使用固定官方地址、账号代理和 Bearer；重定向被阻止。创建后查询一次用量，编辑页与列表支持手动刷新，自动刷新继续由全局与账号开关共同控制。
-- 新套餐按 `(1 - included.balance_usd / included.allowance_usd) * 100` 计算月度已用比例，重置时间取 `period.until`；零额度仍可展示余额。旧套餐按 `100 - remaining_percent` 展示 session/weekly 限额，使用官方 `resets_at`。余额合并 included 与 purchased，保留微小正余额供 429 恢复判断；额度耗尽按精确的 100% 判定。
-- 统计展示 `scope=self` 的七日请求数、可用的费用/Token、模型分布及其余模型合计，并标明实际 UTC 起止时间。月度额度使用 balance 账期；七日统计包含当前未结束的 UTC 日。旧套餐缺失的费用/Token 字段保持缺失。团队余额由成员共享，统计范围仍为当前用户。
-- 快照存入 `extra.ollama_cloud_usage_api_snapshot`，原自动刷新开关沿用；旧 HTML 快照和失败退避随切换失效。旧 Cookie 与 HTML 快照在账号、代理及用量写入时清除，导入与响应继续屏蔽这些历史托管键。网页会话保存/删除接口、Cookie 配置和加密密钥依赖已移除。
-- 同一 API Key 共用自动刷新开关和 API 快照，新成员优先继承已有组的显式开关；分组写入继续校验凭证、代理及托管状态。
-- 任一必需 API 查询失败时保留上次成功的 API 数据及时间，展示脱敏错误并退避；401 表示 API Key 无效，403 按账号挂起处理。官方接口各限每用户每分钟 10 次并跨 Key/设备共享，查询遵守 `Retry-After`；保留手动刷新 30 秒限制及请求驱动的自动刷新。创建后的查询失败显示警告，已创建账号仍刷新列表并关闭弹窗。
-- `mcp_xml_inject` 原值随分组保留。当前 OpenAI 网关只持久化和投影该字段，实际 MCP XML 注入实现位于 Antigravity transformer；Ollama 维持迁移前的请求处理语义。
-- 自动迁移 `backend/migrations/256_ollama_platform.sql`：按旧正则识别六个宿主平台的未删除 API Key 账号；同一存储 key 保留 active 优先、ID 最小的账号，其余设为 `disabled` 并写 `extra.migrated_to_account_id`。保留原关系，为保留账号补齐兄弟账号的分组关系；保留 proxy、key、extra，旧 base URL 规范成默认地址。
-- 纯 Ollama 分组改平台；混合分组列出 ID 并报错。受影响平台现存用户额度、冲突兄弟配置、歧义渠道/路由等配置在写入前报错。用户额度的 Redis 脏计数按平台存储，现有停止流程只做有限刷新，因此额度行保留原值，要求管理员先结算并明确配置新预算；独立的默认额度授予配置与渠道定价可以原地迁移。错误规则列表追加 Ollama，代理绑定历史同步平台，Ollama IP 策略继承 OpenAI 池选择与两个账号数上限，采用 `sticky/pause`。
-- runner 持有迁移 advisory lock，单文件 SQL 与 checksum 同一事务提交；异常回滚 256 并阻止启动，修复所列数据后重新启动。上线前保存数据库快照；迁移注释含维护窗口内基于快照的反向 SQL，接流量后的回滚使用完整快照。
-- 验证：`go test -tags=unit ./internal/service -run 'Ollama|OllamaCloud'` 包含三入口真实本地 TLS 回环、Bearer、模型映射、Codex custom tool、流式/非流式与用量计费断言；`CI=1 go test -tags=integration ./internal/repository -run '^TestMigration256' -count=1 -v` 使用隔离 PostgreSQL 全量 schema 和真实触发器覆盖迁移、失败回滚及重复执行。
+- 平台收敛（v0.2.28）：原私有平台 `ollama`（`256_ollama_platform.sql`）已全面收敛至上游官方独立平台 `ollama_cloud`（多协议 API Key 平台，默认 `adaptive`，支持 `ollama_legacy` / `ollama_credits` 双额度模式，保留上游保存期/请求期定价门禁与空映射 deny-all）。
+- 官方 API 用量引擎（保留 fork 改造）：不采用上游浏览器 Cookie 抓取，继续通过账号已有 API Key 调用 [`GET /api/balance`](https://docs.ollama.com/api/balance) 与 [`GET /api/usage?range=7d&group_by=model`](https://docs.ollama.com/api/cloud-usage)（固定官方 `https://ollama.com` 地址、账号代理、Bearer，禁止重定向）。资格判定复用上游 `OllamaCloudUsagePlatforms` + 严格 `ollama.com` host 检查；对反代 `ollama_cloud` 账号返回 `eligible_reason`。
+- 新套餐按 `(1 - included.balance_usd / included.allowance_usd) * 100` 计算月度已用比例，重置时间取 `period.until`；零额度仍可展示余额。旧套餐按 `100 - remaining_percent` 展示 5h / 7d 限额，使用官方 `resets_at`。余额合并 included 与 purchased，保留微小正余额供 429 恢复判断；额度耗尽按精确的 100% 判定。
+- 统计展示 `scope=self` 的七日请求数、可用的费用/Token、模型分布及其余模型合计，并标明实际 UTC 起止时间。月度额度使用 balance 账期；七日统计包含当前未结束的 UTC 日。旧套餐缺失的费用/Token 字段保持缺失。
+- 快照存入 `extra.ollama_cloud_usage_api_snapshot`，原自动刷新开关（`extra.ollama_cloud_usage_auto_refresh`）沿用；旧 Cookie 与 HTML 快照在账号、代理及用量写入时清除，导入与响应继续屏蔽这些历史托管键。网页会话保存/删除接口、Cookie 配置和加密密钥依赖保持移除。
+- 同一 API Key 共用自动刷新开关和 API 快照，新成员优先继承已有组的显式开关；分组写入继续校验凭证、代理、base URL 身份及托管状态。
+- 任一必需 API 查询失败时保留上次成功的 API 数据及时间，展示脱敏错误并退避；401 表示 API Key 无效，403 按账号挂起处理。官方接口各限每用户每分钟 10 次并跨 Key/设备共享，查询遵守 `Retry-After`；保留手动刷新 30 秒限制、429 异步 probe 与指数退避以及请求驱动的自动刷新。创建官方 `ollama.com` 账号后查询一次用量；查询失败显示警告但仍刷新列表并关闭弹窗。
+- 存量收敛迁移 `backend/migrations/263_ollama_to_ollama_cloud.sql`（保留原 `256_ollama_platform.sql` 零修改）：单事务原子把 `ollama` 迁至 `ollama_cloud`（覆盖 `accounts`、`groups`、`proxy_account_bindings`、`platform_ip_policies`、渠道定价/映射、复合路由、用户平台配额、平台级 `settings`、透传错误规则、监控 v2 配置、插件绑定、活跃静默规则）。对存量账号保留 `extra` 用量快照与自动刷新开关，缺省补写 `credentials.account_mode='ollama_credits'` 与 `credentials.api_protocol='chat_completions'`（零 CC 转发行为漂移；新建账号走上游默认 `adaptive`），并在 `credentials.model_mapping` 与 `extra.allowed_models` 均为空时填充与 `DefaultOllamaCloudModelIDs()` 一致的 20 个云端模型白名单。
+- 历史迁移 `backend/migrations/256_ollama_platform.sql` 保持原样不变（已计入 schema 账本校验）；新旧迁移均通过 `go test ./migrations/...` 校验。
 
 ## 未移植 / 待办
 

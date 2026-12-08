@@ -194,6 +194,7 @@ func TestOllamaCloudUsageRateLimitProbeSkipsMissingKeyAndNonOllamaAccount(t *tes
 	delete(missingKey.Credentials, "api_key")
 	nonOllama := ollamaUsageAccount(32)
 	nonOllama.Platform = PlatformOpenAI
+	nonOllama.Credentials["base_url"] = "https://api.openai.com/v1"
 	repo := &ollamaUsageTestRepo{upstreamBillingProbeAccountRepo: &upstreamBillingProbeAccountRepo{
 		accounts: map[int64]*Account{missingKey.ID: missingKey, nonOllama.ID: nonOllama},
 	}}

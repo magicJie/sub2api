@@ -143,13 +143,6 @@
       }
     },
     {
-      "id": "ollama",
-      "display_name": "Ollama Cloud",
-      "gateway": "openai",
-      "cn_provider": false,
-      "litellm_provider": "openai"
-    },
-    {
       "id": "opencode_go",
       "display_name": "OpenCode",
       "gateway": "openai",
@@ -287,6 +280,35 @@
       }
     },
     {
+      "id": "ollama_cloud",
+      "display_name": "Ollama Cloud",
+      "gateway": "openai",
+      "cn_provider": false,
+      "multi_protocol": {
+        "default_mode": "ollama_legacy",
+        "default_api_protocol": "adaptive",
+        "routing": "by_inbound",
+        "modes": [
+          {
+            "mode": "ollama_legacy",
+            "base_urls": {
+              "anthropic": "https://ollama.com",
+              "chat_completions": "https://ollama.com/v1",
+              "responses": "https://ollama.com/v1"
+            }
+          },
+          {
+            "mode": "ollama_credits",
+            "base_urls": {
+              "anthropic": "https://ollama.com",
+              "chat_completions": "https://ollama.com/v1",
+              "responses": "https://ollama.com/v1"
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "kiro",
       "display_name": "Kiro",
       "gateway": "anthropic",
@@ -304,11 +326,11 @@
     "zhipu",
     "deepseek",
     "minimax",
-    "ollama",
     "opencode_go",
     "typesafe",
     "command_code",
     "cline",
+    "ollama_cloud",
     "kiro"
   ]
 }

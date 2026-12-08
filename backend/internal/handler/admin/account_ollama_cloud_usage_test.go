@@ -109,7 +109,7 @@ func TestOllamaCloudUsageKeyReadinessConsistentAcrossAccountResponses(t *testing
 			account := &service.Account{
 				ID:          7,
 				Name:        "ollama",
-				Platform:    service.PlatformOllama,
+				Platform:    service.PlatformOllamaCloud,
 				Type:        service.AccountTypeAPIKey,
 				Credentials: map[string]any{"base_url": "https://ollama.com", "api_key": apiKey},
 				Extra:       map[string]any{},
@@ -178,7 +178,7 @@ func TestOllamaCloudUsageSharedStateMatchesListDetailAndSpecialEndpointWithoutLi
 	gin.SetMode(gin.TestMode)
 	now := time.Now().UTC()
 	source := &service.Account{
-		ID: 7, Name: "source", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		ID: 7, Name: "source", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"base_url": "https://ollama.com", "api_key": "shared-secret-key"},
 		Extra: map[string]any{
 			service.OllamaCloudUsageSessionExtraKey:     "ciphertext-secret",
@@ -192,7 +192,7 @@ func TestOllamaCloudUsageSharedStateMatchesListDetailAndSpecialEndpointWithoutLi
 		UpdatedAt: now,
 	}
 	sibling := &service.Account{
-		ID: 8, Name: "sibling", Platform: service.PlatformOllama, Type: service.AccountTypeAPIKey,
+		ID: 8, Name: "sibling", Platform: service.PlatformOllamaCloud, Type: service.AccountTypeAPIKey,
 		Credentials: map[string]any{"base_url": "https://ollama.com/v1", "api_key": "shared-secret-key"},
 		Extra:       map[string]any{}, Status: service.StatusActive,
 	}

@@ -10,9 +10,9 @@ import (
 )
 
 func TestNormalizeProxyIPPolicy(t *testing.T) {
-	p := &ProxyIPPolicy{Platform: " ollama ", Mode: ProxyIPPolicyModeSticky, OnEgressFailure: ProxyIPFailureReassign, PoolIDs: []int64{3, 0, 1, 3}}
+	p := &ProxyIPPolicy{Platform: " ollama_cloud ", Mode: ProxyIPPolicyModeSticky, OnEgressFailure: ProxyIPFailureReassign, PoolIDs: []int64{3, 0, 1, 3}}
 	require.NoError(t, normalizeProxyIPPolicy(p))
-	require.Equal(t, "ollama", p.Platform)
+	require.Equal(t, "ollama_cloud", p.Platform)
 	require.Equal(t, ProxyIPFailurePause, p.OnEgressFailure, "sticky 故障只暂停")
 	require.Equal(t, []int64{1, 3}, p.PoolIDs)
 
@@ -49,13 +49,13 @@ func TestProxyPoolPick_StickyPrefersChurnUsedUp(t *testing.T) {
 	pool := &ProxyPool{ID: 1}
 	used := poolMember(1, StatusActive, map[string]int64{"kiro": 5})
 	fresh := poolMember(2, StatusActive, nil)
-	busy := poolMember(3, StatusActive, map[string]int64{"kiro": 5, "ollama": 1})
-	busy.ActiveCounts = map[string]int64{"ollama": 1}
+	busy := poolMember(3, StatusActive, map[string]int64{"kiro": 5, "ollama_cloud": 1})
+	busy.ActiveCounts = map[string]int64{"ollama_cloud": 1}
 	repo := &proxyPoolRepoStub{
 		pools: map[int64]*ProxyPool{1: pool},
 		policies: []ProxyIPPolicy{
 			churnPolicy("kiro", 5),
-			{Platform: "ollama", Mode: ProxyIPPolicyModeSticky, MaxActiveAccounts: intPtr(1)},
+			{Platform: "ollama_cloud", Mode: ProxyIPPolicyModeSticky, MaxActiveAccounts: intPtr(1)},
 		},
 		members: []ProxyPoolMember{fresh, busy, used},
 	}
@@ -63,7 +63,7 @@ func TestProxyPoolPick_StickyPrefersChurnUsedUp(t *testing.T) {
 	ctx := context.Background()
 
 	// 长期平台：优先 kiro 用满的 IP；3 号对 ollama 已满（max_active=1）被跳过。
-	p, err := svc.pickProxy(ctx, pool, &Account{Platform: "ollama"}, nil, 0, nil, false, proxyQualityTargetForAccount(&Account{Platform: "ollama"}))
+	p, err := svc.pickProxy(ctx, pool, &Account{Platform: "ollama_cloud"}, nil, 0, nil, false, proxyQualityTargetForAccount(&Account{Platform: "ollama_cloud"}))
 	require.NoError(t, err)
 	require.Equal(t, int64(1), p.ID)
 

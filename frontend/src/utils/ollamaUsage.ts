@@ -24,12 +24,12 @@ export function isValidOllamaBaseUrl(raw: string | null | undefined): boolean {
 }
 
 /**
- * 判断账号是否为 Ollama Cloud 账号（与后端 service.IsOllamaCloudUsageAccount 一致：platform === 'ollama' && type === 'apikey'）。
+ * 判断账号是否为 Ollama Cloud 平台 API Key 账号（platform === 'ollama_cloud' && type === 'apikey'）。
  */
 export function isOllamaCloudAccount(
   account: Pick<Account, 'platform' | 'type'> | null | undefined
 ): boolean {
-  return account?.platform === 'ollama' && account?.type === 'apikey'
+  return account?.platform === 'ollama_cloud' && account?.type === 'apikey'
 }
 
 export function formatOllamaSnapshotError(

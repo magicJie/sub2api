@@ -266,8 +266,8 @@ func TestNormalizeProxyPoolInput(t *testing.T) {
 }
 
 func TestProxyPoolRetiredPlatforms(t *testing.T) {
-	policies := []ProxyIPPolicy{churnPolicy("kiro", 5), churnPolicy("openai", 2), {Platform: "ollama", Mode: ProxyIPPolicyModeSticky}}
-	m := poolMember(1, StatusActive, map[string]int64{"kiro": 5, "openai": 1, "ollama": 9})
+	policies := []ProxyIPPolicy{churnPolicy("kiro", 5), churnPolicy("openai", 2), {Platform: "ollama_cloud", Mode: ProxyIPPolicyModeSticky}}
+	m := poolMember(1, StatusActive, map[string]int64{"kiro": 5, "openai": 1, "ollama_cloud": 9})
 	require.Equal(t, []string{"kiro"}, ProxyPoolRetiredPlatforms(policies, &m))
 }
 

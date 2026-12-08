@@ -29,11 +29,11 @@
         data-testid="ollama-cloud-usage-details"
       >
         <div class="grid grid-cols-[minmax(4rem,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
-          <template v-if="snapshot.data?.five_hour">
+          <template v-if="state.mode !== 'ollama_credits' && snapshot.data?.five_hour">
             <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.fiveHour') }}</span>
             <span class="break-words text-gray-900 dark:text-white">{{ windowSummary(snapshot.data.five_hour) }}</span>
           </template>
-          <template v-if="snapshot.data?.seven_day">
+          <template v-if="state.mode !== 'ollama_credits' && snapshot.data?.seven_day">
             <span class="text-gray-500 dark:text-gray-400">{{ t('admin.accounts.ollamaCloud.sevenDay') }}</span>
             <span class="break-words text-gray-900 dark:text-white">{{ windowSummary(snapshot.data.seven_day) }}</span>
           </template>
