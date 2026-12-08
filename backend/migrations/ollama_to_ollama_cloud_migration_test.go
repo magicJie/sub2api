@@ -57,7 +57,6 @@ func TestOllamaToOllamaCloudMigration_StructureAndCoverage(t *testing.T) {
 		"UPDATE error_passthrough_rules r",
 		"UPDATE channel_monitor_v2_config c",
 		"UPDATE sub2api_plugin_bindings SET platform = 'ollama_cloud'",
-		"UPDATE ops_alert_silences SET platform = 'ollama_cloud'",
 	}
 	for _, fragment := range requiredFragments {
 		require.Contains(t, sql, fragment)

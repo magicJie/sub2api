@@ -57,8 +57,6 @@
 --       updated_at=p.updated_at FROM pre_263.channel_monitor_v2_config p WHERE c.id=p.id;
 --     UPDATE sub2api_plugin_bindings b SET platform=p.platform, updated_at=p.updated_at
 --       FROM pre_263.sub2api_plugin_bindings p WHERE b.id=p.id;
---     UPDATE ops_alert_silences s SET platform=p.platform
---       FROM pre_263.ops_alert_silences p WHERE s.id=p.id;
 --     DELETE FROM schema_migrations WHERE filename='263_ollama_to_ollama_cloud.sql';
 --     COMMIT;
 --   For rollback after live traffic, restore the full snapshot.
@@ -101,7 +99,7 @@ BEGIN
         channels, channel_model_pricing, channel_account_stats_model_pricing,
         composite_model_routes, user_platform_quotas, settings,
         error_passthrough_rules, channel_monitor_v2_config,
-        sub2api_plugin_bindings, ops_alert_silences
+        sub2api_plugin_bindings
         IN SHARE ROW EXCLUSIVE MODE;
 
     -- Preflight 1: fail explicitly if any user has live quotas for BOTH 'ollama' and 'ollama_cloud'.
@@ -339,10 +337,4 @@ BEGIN
     SET platform = 'ollama_cloud',
         updated_at = NOW()
     WHERE platform = 'ollama';
-
-    -- 13. Active ops alert silences
-    UPDATE ops_alert_silences
-    SET platform = 'ollama_cloud'
-    WHERE platform = 'ollama'
-      AND until > NOW();
 END $$;
