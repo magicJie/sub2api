@@ -68,6 +68,35 @@ func TestBufferedAnthropicAdapters_CompletionAndFailures(t *testing.T) {
 	}
 	for _, adapter := range adapters {
 		t.Run(adapter.name, func(t *testing.T) {
+			t.Run("safeguard overrides permission error", func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequest(http.MethodPost, "/", nil)
+				payload := partial + "event:error\ndata:" + `{"type":"error","error":{"type":"permission_error","message":"This request triggered cyber-related safeguards."}}` + "\n\n"
+				result, err := adapter.run(&http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, c)
+				require.Error(t, err)
+				require.Equal(t, http.StatusBadRequest, rec.Code)
+				require.Equal(t, "invalid_request_error", gjson.GetBytes(rec.Body.Bytes(), adapter.errorPath).String())
+				require.NotNil(t, result)
+				require.Equal(t, 5, result.Usage.OutputTokens)
+				mark := GetOpsCyberPolicy(c)
+				require.NotNil(t, mark)
+				require.Equal(t, "claude_safeguard:cyber", mark.EffectiveCategory())
+				require.Equal(t, 15, mark.UpstreamInTok)
+			})
+			t.Run("refusal audit uses final usage", func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequest(http.MethodPost, "/", nil)
+				payload := partial + strings.Replace(stopReason, "end_turn", "refusal", 1) + messageStop
+				_, err := adapter.run(&http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(payload))}, c)
+				require.NoError(t, err)
+				require.Equal(t, http.StatusOK, rec.Code)
+				mark := GetOpsCyberPolicy(c)
+				require.NotNil(t, mark)
+				require.Equal(t, "refusal", mark.Code)
+				require.Equal(t, 7, mark.UpstreamOutTok)
+			})
 			for _, tc := range cases {
 				t.Run(tc.name, func(t *testing.T) {
 					rec := httptest.NewRecorder()

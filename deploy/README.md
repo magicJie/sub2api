@@ -170,9 +170,10 @@ database recovery period is not treated as a permanent process failure.
 
 ### Liveness vs. readiness（`/health` 与 `/ready`）
 
-- `GET /health`：liveness。进程能响应即返回 200，不看依赖状态。用于 Docker
-  `HEALTHCHECK` 与 K8s `livenessProbe`。
-- `GET /ready`：readiness。所有启用前置组的每个槽位都完成至少一轮探测（不论成败）
+- `GET /health` 与 `HEAD /health`：liveness。进程能响应即返回 200，并携带 Boot ID。
+  用于 Docker `HEALTHCHECK` 与 K8s `livenessProbe`，不用于摘流。
+- `GET /ready`：readiness。排空期间始终返回 503，优先于以下启动规则。
+  蓝绿替换进程在同一启动门槛满足后才接流量并通知主管进程。所有启用前置组的每个槽位都选中健康端点
   才返回 200，否则返回 503，`pending_slots` 列出未完成的组/槽位；没有前置组时直接
   200。就绪后锁存，运行中新增组不会让实例回到 503。进程启动超过
   `server.ready_max_wait_seconds`（默认 120，环境变量 `SERVER_READY_MAX_WAIT_SECONDS`，

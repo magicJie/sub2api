@@ -4,20 +4,28 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/sysutil"
+	"github.com/Wei-Shaw/sub2api/internal/server/drain"
 	"github.com/Wei-Shaw/sub2api/internal/service"
-
 	"github.com/gin-gonic/gin"
 )
 
 // processStartedAt 是 /ready 等待上限的起点（包初始化即进程启动）。
 var processStartedAt = time.Now()
 
+// StartupDeadline is shared by the readiness probe and the green worker's accept gate.
+func StartupDeadline(maxWait time.Duration) time.Time {
+	return processStartedAt.Add(maxWait)
+}
+
 // RegisterCommonRoutes 注册通用路由（健康检查、状态等）
 func RegisterCommonRoutes(r *gin.Engine, readyMaxWait time.Duration) {
-	// 健康检查（liveness）：进程能响应即 200，不看依赖状态。
-	r.GET("/health", func(c *gin.Context) {
+	healthHandler := func(c *gin.Context) {
+		c.Header(sysutil.BootIDHeader, sysutil.BootID())
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
+	}
+	r.GET("/health", healthHandler)
+	r.HEAD("/health", healthHandler)
 
 	// 就绪检查（readiness）：所有启用前置组的每个槽位都选中了探测健康的当前端点才 200，供 K8s readinessProbe 使用。
 	r.GET("/ready", readyHandler(processStartedAt, readyMaxWait, time.Now, service.ProxyUpstreamStartupReadiness))
@@ -47,6 +55,10 @@ func RegisterCommonRoutes(r *gin.Engine, readyMaxWait time.Duration) {
 func readyHandler(startedAt time.Time, maxWait time.Duration, now func() time.Time,
 	check func() (ready, loaded bool, pending []service.UpstreamPendingSlot)) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if drain.Draining() {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "draining"})
+			return
+		}
 		ready, loaded, pending := check()
 		if ready {
 			c.JSON(http.StatusOK, gin.H{"status": "ready"})
